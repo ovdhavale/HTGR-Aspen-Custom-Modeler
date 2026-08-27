@@ -1,0 +1,70 @@
+// PORTFOLIO CLEANUP: source-only extraction of the submitted preliminary blower model.
+// The specific-speed and compressible-temperature relations are retained as study formulations; see README limitations.
+Version "38.0-0";
+Libraries "Modeler.acml", "SystemLibrary.acml";
+Model HeliumBlower
+// Aim is to cover up the pressure drop that happened in earlier heat exchangers .. at cost of speed
+// One can write a loop function or one simply modiify values , optimise and select the best performance for the system
+
+// Step 1
+
+// Defining Known parameters From Preliminary Design Steps 
+m as RealParameter (description:"Mass flow rate of Helium in kg/s", value:25);
+T_in as RealParameter (description:"Inlet Temperature of helium in K", value:304);
+delP as RealParameter (description:"Pressure Drop that needs to be compensated in Pascals", value:500000);
+eta_i as RealParameter (description:"Impeller efficiency", value:0.88);
+eta_Blower as RealParameter (description:"Blower efficiency", value:0.85);
+eta_motor as RealParameter (description:"Mechanical efficiency", value:0.90);
+eta_mech as RealParameter (description:"Mechanical efficiency", value:0.90);
+PR as RealParameter (description:"Pressure Ration in the Blower System", value:2);
+Kappa as RealParameter (description:"Expo Constant", value:1.66);
+
+// calculating outelet Tempearture as It depends on Inlet Temperature and PR
+T_out as RealVariable (description:"Outlet Temperature of  Helium");
+FormulaOutTemp : T_out = (T_in/eta_Blower)* (PR)^((Kappa-1)/Kappa);
+T_film as RealVariable (description:"Film Temperature of  Helium within the blower system");
+FormulaFilmTemp : T_film = (T_in + T_out)/2;
+
+
+//  helium Density which follows deviation from ideal gas 
+P_ref as RealParameter (description:"Helium pressure used in the density correlation [bar]; submitted-study default", value:10);
+T_ref as RealParameter (description:"Reference  Temperature in Kelvin", value:273.15);
+rho_He as RealVariable (description:"Density of Helium in Blower System ");
+FormulaDensity : rho_He = 0.17623 * P_ref/(T_in/T_ref) * (1 + (0.53e-3 * P_ref/(T_in/T_ref)^1.2))^(-1); 
+
+// Step 2 : Determine The Mechanical Power 
+P_mech as RealVariable (description:"Mechanical Power in Watts");
+FormulaMechPower : P_mech = (m * delP)/(rho_He * eta_i);
+Blowers as RealParameter (description:"A system of 4 blowers", value:4);
+P_mechB as RealVariable (description:"Power per blower");
+FormulaPerblowerPower : P_mechB = P_mech/Blowers;
+
+
+// Step 3 : Determine The Motor Power 
+P_motor as RealVariable (description:"Motor Power in Watts");
+FormulaMotorPower : P_motor = P_mechB / (eta_motor*eta_mech);
+
+// Step 4 : Estimating The Specific work (DELTA P / Helium P) 
+R as RealParameter (description:"Helium gas Constant", value:2077);
+Cp as RealParameter (description:"Specific Heat of helium in J/kgK", value:5200);
+n as RealParameter (description:"Rotational Speed in RPM (from ATLAS Paper)", value:4500);
+
+P_He as RealParameter (description:"Intermediate helium Pressure (from Kikstra)", value:70);
+W_Sp as RealVariable (description:"Specific Work of helium Flow which which is ratio of change in pressure and helium Pressure");
+X as RealVariable; // Introducing Variable For simplicity
+FormulaX : X = eta_i * Cp;
+FormulaSpecificWork : W_Sp = X * T_in * ( (PR)^(R/X)-1);
+
+// Step 4 : Estimating The Specific Speed
+V as RealVariable (description:"Volumetric Flow rate for throughput");
+FormulaV : V = m/rho_He;
+Omega as RealVariable (description:"Specific Speed ");
+FormulaSpecificSpeed : Omega = 2.108 * n * (V^0.5 / W_Sp^0.75);
+
+// Step 5 : Specific Speed Variation With Pressure.
+// The idea is to plot specific speed vs Delta P
+
+Omega_P as RealVariable (description:"Specific Speed as a Fucntion of Pressure Drop");
+Formula: Omega_P = n * (V)^(0.5) * (rho_He / delP )^(0.75);
+
+End

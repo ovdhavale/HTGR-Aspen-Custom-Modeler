@@ -1,0 +1,298 @@
+// PORTFOLIO REVISION: source-only model extracted from the submitted ACM project.
+// See README.md and docs/CHANGE_LOG.md before reuse.
+Version "38.0-0";
+Libraries "Modeler.acml", "SystemLibrary.acml";
+Model Recuperator
+// Gas Side , Primary Side , Helium 1 are the same 
+
+// Defining Known Surface geometries from litrature and Precalculations
+
+b_He1 as RealParameter (description:"plate spacing for He1 (Primary Helium flow which is on gas side) in metres", value:2.49e-3);
+b_He2 as RealParameter (description:"plate spacing for He2 (Secondary Helium flow which is on air side) in metres", value:2.49e-3);
+Dh_He2 as RealParameter (description:"Hydraulic Diameter for He2( Secondary Helium flow side) in metres", value:0.00154);
+Dh_He1 as RealParameter (description:"Hydraulic Diameter for He1 (Primary Helium flow side) in metres", value:0.00154);
+del_He1 as RealParameter (description:"Primary Side Fin metal Thickness in metres", value:0.0005);
+del_He2 as RealParameter (description:"Secondary Side Fin metal Thickness in metres", value:0.0005);
+del_W as RealParameter (description:"Thickness of the separating plates (divider between adjacent fins)  in metres", value:0.5e-3);
+
+L1 as RealParameter (description:"Flow length for fluid 1, the length of the HE core in the primary fluid flow direction in metres", value:0.3);
+L2 as RealParameter (description:"Width of the heat exchanger core perpendicular to the fluid flow direction in metres", value:0.3);
+L3 as RealParameter (description:"Height of the heat exchanger core  in metres", value:1);
+ls as RealParameter (description:"Fin offset length  in metres", value:3.18e-3);
+
+// STEP1 : Calculating Number of passages (Np)
+Np as RealVariable (description:"Number of passes for Primary Side Flow (He1)");
+Formula1 : Np = (L3 - b_He2 + 2 * del_W) / (b_He1 + b_He2 + 2 * del_W);
+
+// STEP2 : Calculating Frontal areas on Primary and Secondary Sides 
+Afr_He1 as RealVariable (description:"Frontal Area Primary Side Flow (He1)");
+Formula2a : Afr_He1 = L2 * L3;
+Afr_He2 as RealVariable (description:"Frontal Area Secondary Side Flow (He2)");
+Formula2b : Afr_He2 = L1 * L3;
+
+// STEP3 : Calculating Heat Exchanger volume b/w plates on each fluid Side
+V_He1 as RealVariable (description:"Heat Exchanger volume b/w plates on Primary Side Flow (He1)");
+Formula3a : V_He1 = L1 * L2 * b_He1 * Np;
+V_He2 as RealVariable (description:"Heat Exchanger volume b/w plates onSecondary Side Flow (He2)");
+Formula3b : V_He2 = L1 * L2 * b_He2 * (Np+1);
+
+// STEP4 : Heat Transfer AReas 
+A_He1 as RealVariable (description:"Heat Transfer Area Primary Side Flow (He1)");
+beta_He1 as RealParameter (description:"Surface Area Density (m2/m3)", value:2254);
+Formula4a : A_He1 = beta_He1 * V_He1;
+
+A_He2 as RealVariable (description:"Heat Transfer Area Secondary Side Flow (He2)");
+beta_He2 as RealParameter (description:"Surface Area Density (m2/m3)", value:2254);
+Formula4b : A_He2 = beta_He2 * V_He2;
+
+// STEP5 : Minimum Free Flow areas 
+Ao_He1 as RealVariable (description:"Minmium flow area in metres square");
+Formula5a : Ao_He1 = A_He1 * Dh_He1 / (4 * L1);
+
+Ao_He2 as RealVariable (description:"Minmium flow area in metres square");
+Formula5b : Ao_He2 = A_He2 * Dh_He2 / (4 * L2);
+
+// STEP6 : Ratio of Minimum Free flow to frontal area 
+Sigma_He1 as RealVariable;
+Formula6a : Sigma_He1 = Ao_He1 / Afr_He1;
+Sigma_He2 as RealVariable;
+Formula6b : Sigma_He2 = Ao_He2 / Afr_He2;
+
+
+// Defining Temperature Values , they are known to me as I did the calculations on earlier report
+THe1_IN as RealParameter (description:"Inlet Temperature on Primary Side ( aka T5) in Kelvin", value:796);
+THe1_OUT as RealParameter (description:"Outlet Temperature on Primary Side ( aka T6) in Kelvin", value:538);
+T_f1 as RealVariable (description:"Film temperature in the Primary side of Recuperator ");
+FormulaPrimaryFilmTemp : T_f1 = (THe1_IN + THe1_OUT) / 2;
+
+
+THe2_IN as RealParameter (description:"Inlet Temperature on Secondary Side ( aka T2) in Kelvin", value:510);
+THe2_OUT as RealParameter (description:"Outlet Temperature on Secondary Side ( aka T3) in Kelvin", value:773);
+T_f2 as RealVariable (description:"Film temperature in the Secondary side of Recuperator ");
+FormulaSecondaryFilmTemp : T_f2 = (THe2_IN + THe2_OUT) / 2;
+
+// Reynolds Number on Both Sides
+G_He1 as RealVariable (description:"Helium Mass Velocity on Primary side in kg/m2s");
+m_dot_He as RealParameter (description:"Mass flow rate (helium) in kg/s", value:25);
+
+FormulaPrimaryMassVelocity : G_He1 = m_dot_He / Ao_He1;
+
+G_He2 as RealVariable (description:"Helium Mass Velocity on Secondary side in kg/m2s");
+FormulaSecondMassVelocity : G_He2 = m_dot_He / Ao_He2;
+
+// Viscosity follows deviation from ideal gas laws
+P_c as RealParameter (description:"Pressure withtin the cooler in bars", value:10);
+T_o as RealParameter (description:"Reference  Temperature in Kelvin", value:273.15);
+mu1 as RealVariable (description:"Viscosity of Helium that flows through the Primary Side");
+FormulaPrimaryViscosity : mu1 = 1.865e-5 * (T_f1 / T_o)^0.7;
+mu2 as RealVariable (description:"Viscosity of Helium that flows through the Secondary Side");
+FormulaSecondaryViscosity : mu2 = 1.865e-5 * (T_f2 / T_o)^0.7;
+
+Re_1 as RealVariable (description:"Primary Side Reynolds Number");
+PrimaryReynoldsNum : Re_1 = (G_He1 * Dh_He1 ) / mu1;
+Re_2 as RealVariable (description:"Secondary Side Reynolds Number");
+SecondaryReynoldsNum : Re_2 = (G_He2 * Dh_He2 ) / mu2;
+
+
+// FIN - EFIICIENCY DESIGN PROCEDURE
+
+// STEP 1 : STARTING WITH HEAT TRANSFER COEFFICIENTS 
+  // 1.1  : Starting by Defining important Fin Geomterics Characteristic
+    // Primary Flow Side
+
+    S1 as RealVariable (description:"Fin spacing or pitch in metres");
+    Pf1 as RealVariable (description:"the distance between the midpoints of two adjacent fins. in metres");
+    nfp as RealParameter (description:"No of fins per passage", value:200);
+    formulaPf1 : Pf1 = L2 / nfp;
+    FormulaFinSpacing1 : S1 = Pf1 - del_He1;
+
+    h_eff1 as RealVariable (description:"effective height in metres or Fin height after accounting for fin thickness");
+    FormulaEffectiveHeight1 : h_eff1 = b_He1 - del_He1;
+
+    ls1 as RealVariable (description:"Fin offset Length on primary Flow Side in metres");
+    FormulaOffSetLength1 :  ls1 = (b_He1 / 2) - del_He1;
+
+
+    // Secondary Flow Side
+    S2 as RealVariable (description:"Fin spacing or pitch in metres");
+    Pf2 as RealVariable (description:"the distance between the midpoints of two adjacent fins. in metres");
+    formulaPf2 : Pf2 = L1 / nfp;
+    FormulaFinSpacing2 : S2 = Pf2 - del_He2;
+
+    h_eff2 as RealVariable (description:"effective height in metres or Fin height after accounting for fin thickness");
+    FormulaEffectiveHeight2 : h_eff2 = b_He2 - del_He2;
+
+    ls2 as RealVariable (description:"Fin offset Length on Secondary Flow Side in metres");
+    FormulaOffSetLength2 :  ls2 = (b_He2 / 2) - del_He2;
+
+
+  // 1.2  : Friction factor From Correlations :- " j " and " f " values
+      // Primary Side Flow
+      j1 as RealVariable (description:"Primary Side j Value");
+      Formulaj1 : j1 = (0.6522 * Re_1^(-0.5403) * (S1 / h_eff1)^(-0.1541) * (del_He1 / ls1)^0.1499 * (del_He1 / S1)^(-0.0678)) 
+     * (1 + (5.269e-5 * Re_1^1.340 * (S1 / h_eff1)^0.504 * (del_He1 / ls1)^0.456 * (del_He1 / S1)^(-1.055)))^0.1;
+
+      f1 as RealVariable (description:"Primary Side f Value");
+      Formulaf1 : f1 = (9.623 * Re_1^(-0.7422) * (S1 / h_eff1)^(-0.1856) * (del_He1 / ls1)^0.3053 * (del_He1 / S1)^(-0.2659)) 
+     * (1 + (7.669e-8 * Re_1^4.429 * (S1 / h_eff1)^0.920 * (del_He1 / ls1)^3.767 * (del_He1 / S1)^(0.236)))^0.1;
+
+      // Secondary Side Flow
+      j2 as RealVariable (description:"Secondary Side j Value");
+      Formulaj2 : j2 = (0.6522 * Re_2^(-0.5403) * (S2 / h_eff2)^(-0.1541) * (del_He2 / ls2)^0.1499 * (del_He2 / S2)^(-0.0678)) 
+     * (1 + (5.269e-5 * Re_2^1.340 * (S2 / h_eff2)^0.504 * (del_He2 / ls2)^0.456 * (del_He2 / S2)^(-1.055)))^0.1;
+
+      f2 as RealVariable (description:"Secondary Side f Value");
+      Formulaf2 : f2 = (9.623 * Re_2^(-0.7422) * (S2 / h_eff2)^(-0.1856) * (del_He2 / ls2)^0.3053 * (del_He2 / S2)^(-0.2659)) 
+     * (1 + (7.669e-8 * Re_2^4.429 * (S2 / h_eff2)^0.920 * (del_He2 / ls2)^3.767 * (del_He2 / S2)^(0.236)))^0.1;
+
+  // 1.3 : Prandtl Number (follows deviation from ideal gas characteistics)
+      Pr1 as RealVariable (description:"Primary Side  Prandtl Number ");
+      FormulaPrimaryPrandtl : Pr1 = (0.6728 / (1 + 2.7e-3 * P_c)) * (T_f1 / T_o)^(-(0.01 - 1.42e-4 * P_c));
+
+      Pr2 as RealVariable (description:"Secondary Side  Prandtl Number ");
+      FormulaSecondaryPrandtl : Pr2 = (0.6728 / (1 + 2.7e-3 * P_c)) * (T_f2 / T_o)^(-(0.01 - 1.42e-4 * P_c));
+
+  // 1.4 Heat Transfers Coeffs
+  Cp as RealParameter (description:"Specific heat Capacity of helium in J/kg.K,", value:5195);
+  h1 as RealVariable (description:"Primary Side heat transfer coefficient in W/m2K ");
+  formulaHTC1 : h1 = ( Cp * j1 * G_He1 )/ (Pr1)^(2/3);
+
+  h2 as RealVariable (description:"Secondary Side heat transfer coefficient in W/m2K ");
+  formulaHTC2 : h2 = ( Cp * j2 * G_He2 )/ (Pr2)^(2/3);
+
+// STEP 2 :  FIN PARAMETER 
+kf as RealParameter (description:"Thermal Conductivity of Fin material in W/mK ", value:18);
+
+m1 as RealVariable (description:"Primary Side fin parameter in 1/metres");
+formulam1 : m1 = ((2 * h1 / (kf * del_He1))*(1 + (del_He1/ls1)))^0.5;
+
+m2 as RealVariable (description:"Secondary Side fin parameter in 1/metres");
+formulam2 : m2 = ((2 * h2 / (kf * del_He2))*(1 + (del_He2/ls2)))^0.5;
+
+eta1 as RealVariable (description:"Primary Side efficiency");
+formulaeta1 : eta1 = TANH(m1 * ls1)/(m1 * ls1);
+eta2 as RealVariable (description:"Secondary Side efficiency");
+formulaeta2 : eta2 = TANH(m2 * ls2)/(m2 * ls2);
+
+// STEP 3 : Overall Surface Efficiency
+        //3.1 Fin Areas
+        // Starting by defining augmented gemotrical values and/or relationships
+          n_f as RealVariable (description:"Total Number of fins in flow direction");
+          Formulanf : n_f = nfp * Np;
+          n_off as RealVariable (description:"Number  of offset strips  in flow direction fin flow length / fin offset length");
+          Formulanoff : n_off = L1 / ls;
+
+          Ap as RealVariable (description:"Primary Surface areas , which is same for both side flows");
+          FormulaAp : Ap = 2 * L1 * L2 * Np;
+          Af1 as RealVariable (description:"Fin Surface area exposed to primary flow side");
+          FormulaAf1 : Af1 = 2*L1*n_f*(b_He1 - del_He1) + (Pf1-del_He1)*del_He1*(n_off-1)*n_f + 2*Pf1*del_He1*n_f;
+          Af2 as RealVariable (description:"Fin Surface area exposed to secondary flow side");
+          FormulaAf2 : Af2 = 2*L1*n_f*(b_He2 - del_He2) + (Pf2-del_He2)*del_He2*(n_off-1)*n_f + 2*Pf2*del_He2*n_f;
+
+          AfT_1 as RealVariable (description:"Total Fin Surface area exposed to primary flow side");
+          FormulaAfT1 : AfT_1 = Ap + Af1;
+          AfT_2 as RealVariable (description:"Total Fin Surface area exposed to Secondary flow side");
+          FormulaAfT2 : AfT_2 = Ap + Af2;
+
+// Now The Overall Fin Efficiencies are
+etaov_1 as RealVariable (description:"Primary Flow Side overall surface efficiency");
+FormulaOverallEta1 : etaov_1 = 1 - (1 - eta1)* (Af1 / AfT_1);
+etaov_2 as RealVariable (description:"Secondary Flow Side overall surface efficiency");
+FormulaOverallEta2 : etaov_2 = 1 - (1 - eta2)* (Af2 / AfT_2);
+
+
+// THe1_IN aka T5 , THe2_IN aka T2 , THe2_OUT aka T3 . do not change during the simulation as their are restricted
+// THe1_OUT aka T6 can change , so we solve for that
+// Now we use epsilon - NTU Method to calculate The actual Primary Side Outlet Temperature
+
+
+// STEP 1 : Wall Resistance
+A_w as RealVariable (description:"Wall Condction Area in metres Square");
+FormulaAw : A_w = L1 * L2 * (2 + 2*Np);
+k_w as RealParameter (description:"Wall Thermal Conductivity", value:18);
+R_w as RealVariable (description:"Wall Resistance in K/W");
+FormulaRw : R_w = Del_w /(k_w*A_w);
+
+// STEP 2 : Overall Conductance , neglecting fouling 
+UA as RealVariable (description:"Overall Conductance in W / K");
+FormulaUA : UA = ( 1/(etaov_1*h1*A_He1 ) + R_w +  1/(etaov_2*h2*A_He2 ) )^-1;
+
+// STEP 3 : NTU
+C_1 as RealVariable (description:"Primary Side Heat Capacity");
+mdot_1 as RealParameter (description:"Corrected Mass Flow Through The Turbine  From Stodolas Law", value:23); 
+FormulaC1 : C_1 = mdot_1*Cp;
+C_2 as RealVariable (description:"Secondary Side Heat Capacity");
+FormulaC2 : C_2 = m_dot_He*Cp;
+C_ratio as RealVariable (description:"Ratio of Cmin / Cmax");
+FormulaCRatio : C_ratio = C_1 / C_2;
+
+NTU as RealVariable (description:"Number of Transfer Units");
+FormulaNTU : NTU = UA / C_1;
+
+// we get The effectiveness by graphical method
+effectiveness as RealParameter (description:"effectiveness at C_ratio and NTU Value", value:0.62);
+
+// LAST STEP : SOLVING FOR CHANGING THe1_OUT 
+q as RealVariable (description:"Heta transfer Rate in W");
+Formulaq :  q = effectiveness * C_1 * (THe1_IN - THe2_IN);
+
+Trecu_OUT as RealVariable (description:"Updated Outlet Recuperator Temperature");
+FormulaUpdatedTemp : Trecu_OUT = THe1_IN - q / C_1; // THIS HAS NO RESTRICTION AS EARLIER WORK (chp2)
+
+
+// PRESSURE DROP CALCULATIONS: entrance + momentum + core friction + exit
+// STEP 1 : Solving for wall Temperature
+R_T as RealVariable (description:"Ratiof of Thermal Resistance on Primary and secondary side");
+FormulaRT : R_T = (1/(etaov_1*h1*A_He1 ) )/ ( 1/(etaov_2*h2*A_He2 ));
+
+T_w as RealVariable (description:"Wall Temperature");
+T_f1_Updated as RealVariable (description:"Primary Side Film Temperature after NTU Update");
+FormulaupdatedTf1 : T_f1_Updated = ( THe1_IN + Trecu_OUT ) / 2;
+FormulaTW : T_w = (T_f1_Updated + R_T*T_f2) / (1 + R_T );
+
+// STEP 2 : Density and loss-coefficient terms for exploratory pressure-drop calculation 
+P_ref as RealParameter (description:"Operating pressure used for helium-property estimate [bar]; 10 bar is the submitted-study default and should be changed for another loop", value:10);
+T_ref as RealParameter (description:"Reference  Temperature in Kelvin", value:273.15);
+
+// Primary-side helium density correlation. Portfolio revision uses the updated recuperator outlet temperature for rhoO_1.
+rhoI_1 as RealVariable (description:"Primary side inlet density ");
+Formularhoi1 : rhoI_1 = 0.17623 * P_ref/(THe1_IN/T_ref) * (1 + (0.53e-3 * P_ref/(THe1_IN/T_ref)^1.2))^(-1); 
+rhoO_1 as RealVariable (description:"Primary side Outlet density ");
+FormularhoO1 : rhoO_1 = 0.17623 * P_ref/(Trecu_OUT/T_ref) * (1 + (0.53e-3 * P_ref/(Trecu_OUT/T_ref)^1.2))^(-1);
+
+// Secondary-side helium density correlation.
+rhoI_2 as RealVariable (description:"Secondary side inlet density ");
+Formularhoi2 : rhoI_2 = 0.17623 * P_ref/(THe2_IN/T_ref) * (1 + (0.53e-3 * P_ref/(THe2_IN/T_ref)^1.2))^(-1); 
+rhoO_2 as RealVariable (description:"Secondary side Outlet density ");
+FormularhoO2 : rhoO_2 = 0.17623 * P_ref/(THe2_OUT/T_ref) * (1 + (0.53e-3 * P_ref/(THe2_OUT/T_ref)^1.2))^(-1);
+
+// Entrance and Exit Coefficients From graphical Method
+Kc as RealParameter (description:"Entrance Pressure Loss Coefficient", value:0.33);
+Ke as RealParameter (description:"Exit Pressure Loss Coefficient", value:0.33);
+
+
+// Total Pressure Drop = Entrance Effect + Momentum Effect + Exit Effect
+
+                     // PRIMARY SIDE PRESSURE ANALYSIS
+
+ENTRANCE1 as RealVariable (description:"Presure due to entrance effect");
+Formulaentrance1 : ENTRANCE1 = 1 - (Sigma_He1)^2 + Kc;
+
+MOMENTUMPRESSURE1 as RealVariable (description:"Presure due to Momentum effect");
+FormulaMom1 : MOMENTUMPRESSURE1  = 2 * ((rhoI_1 /rhoO_1 )-1);
+
+EXIT1 as RealVariable (description:"Presure due to exit effect");
+FormulaExit1 : EXIT1 = (rhoI_1 /rhoO_1)*(1-(Sigma_He1)^2 - Ke);
+
+FRICTIONPRESSURE1 as RealVariable (description:"Pressure due to Friction Effect");
+// Primary side is being cooled therefore
+V_sp as RealVariable (description:"Mean Specific Volume ( reciprocal of density at film temperature)");
+FormulaSpecVol : V_sp = 1/(0.17623 * P_ref/(T_f1_Updated/T_ref) * (1 + (0.53e-3 * P_ref/(T_f1_Updated/T_ref)^1.2))^(-1));
+FromulaFrictionPres : FRICTIONPRESSURE1 = f1*(4*L1/Dh_He1)*(rhoI_1)*V_sp;
+
+
+TOTALPRESSURE1 as RealVariable (description:"Total Pressure drop on primary side flow");
+
+FormulaTotal1 : TOTALPRESSURE1 = ((G_He1)^2 / (2*rhoI_1)) * (ENTRANCE1 + MOMENTUMPRESSURE1 - EXIT1 + FRICTIONPRESSURE1);
+
+End

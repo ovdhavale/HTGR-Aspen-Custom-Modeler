@@ -1,0 +1,91 @@
+// PORTFOLIO CLEANUP: source-only extraction; governing equations are retained from the submitted study.
+Version "38.0-0";
+Libraries "Modeler.acml", "SystemLibrary.acml";
+Model CoolerDesign
+// Cooler IN ACM is designed as A shell and Tube Heat Exchangers
+
+// Known Temperatures ... From Preliminary Design 
+
+T_H1 as RealParameter (description:"Hot Fluid Inlet also known as T7 in Kelvins", value:359.15);
+T_H2 as RealParameter (description:"Hot Fluid Outlet also known as T1 in Kelvins", value:357.15);
+T_C2 as RealParameter (description:"Cold Fluid Outlet also known as T11 in Kelvins", value:298.15);
+T_C1 as RealParameter (description:"Cold Fluid Inlet also known as T10 in Kelvins", value:288.15);
+
+
+//Flow and Properties
+m_dot_H as RealParameter (description:"Tube Side Mass flow rate (helium) in kg/s", value:25);
+Cp_He as RealParameter (description:"Specific Heat capacity of Helium in J/kgK", value:5180);
+
+//Heat Transfer parameters 
+U as RealParameter (description:"Overal HT Coef (W/m2K)", value:20);
+A_HT as RealVariable (description:"Heat Transfer Area in Square Meters ");
+Q as RealVariable (description:"Heat Duty in Watts");
+LMTD as RealVariable (description:"Log Mean Temp diff");
+
+// Tube Sizings
+Area_per_tube as RealParameter (description:"area of one tube in square metres", value:0.15707);
+N_tubes as RealVariable (description:"Total Number of Tubes ");
+
+// 1. Calculate Log Mean Temperature Difference (LMTD)
+LMTD = ((T_H1 - T_C2) - (T_H2 - T_C1)) / LOGe((T_H1 - T_C2) / (T_H2 - T_C1));
+
+// 2. Calculate Heat Duty (Q)
+Q = m_dot_H * Cp_He * (T_H1 - T_H2);
+
+// 3. Calculate Heat Transfer Area (A_HT)
+Q = U * A_HT * LMTD;
+
+// 4. Calculate continuous tube-count sizing estimate (round up for a discrete hardware selection)
+N_tubes = A_HT / Area_per_tube;
+
+
+// THERMAL ANALYSIS TO FIND TUBE SIDE PRESSURE DROP
+
+// Defining Parameters for specific Geometry or design
+A_tube as RealParameter (description:"Tube cross sectional Area in square metres", value:201e-6);
+
+N_tpp as RealVariable (description:"Number of tubes per pass ");
+Formula1 : N_tpp = N_tubes/2;
+
+A_flow as RealVariable (description:"Total flow area in square metres");
+Formula2 : A_flow = N_tpp * A_tube; 
+
+G_He as RealVariable (description:"Helium Mass Velocity in kg/m2s");
+Formula3 : G_He = m_dot_H / A_flow;
+
+// DENSITY OF HELIUM FOLLOWS DEVIATION FROM IDEAL GAS LAW
+
+P_c as RealParameter (description:"Helium pressure used in the property correlation [bar]; submitted-study default", value:10);
+T_o as RealParameter (description:"Reference  Temperature in Kelvin", value:273.15);
+
+T_f as RealVariable (description:"Film temperature in the cooler ");
+Formula4 : T_f = (T_H1 + T_H2) / 2;
+
+rho_He as RealVariable (description:"Density of Helium that flows through the Cooler");
+Formula5 : rho_He = 0.17623 * P_c/(T_f/T_o) * (1 + (0.53e-3 * P_c/(T_f/T_o)^1.2))^(-1);
+
+u_He as RealVariable (description:"Linear Velocity of Helium that flows through the Cooler");
+Formula6 : u_He = G_He / rho_He;
+
+// Viscosity follows deviation 
+mu as RealVariable (description:"Viscosity of Helium that flows through the Cooler");
+Formula7 : mu = 1.865e-5 * (T_f / T_o)^0.7;
+
+// REYNOLDS NUMBER 
+d_i as RealParameter (description:"Inner Tube diameter in m", value:16e-3);
+
+Re_tube as RealVariable (description:"Tube Side Teynolds Number");
+Formula8 : Re_tube = (rho_He * u_He * d_i) / mu;
+
+// TUBE SIDE PRESSURE DROP 
+J_f as RealParameter (description:"Friction Factor", value:4.5e-2);
+N_p as RealParameter (description:"Number of Passes", value:2);
+L as RealParameter (description:"Tube length", value:2.5);
+
+delP_tube as RealVariable (description:"Tube Side Pressure drop");
+Formula9 : delP_tube = N_p * (8 * J_f * (L / d_i) + (2.5)) * (rho_He * (u_He)^2) / 2;
+
+// Similar Analysis can be done in Shell Side . Since The fluid under study is on Tube Side.
+// , The analysis is only done on Tube Side
+
+End

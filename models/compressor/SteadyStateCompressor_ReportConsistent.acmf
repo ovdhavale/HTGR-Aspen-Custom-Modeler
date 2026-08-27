@@ -1,0 +1,29 @@
+Version "38.0-0";
+Libraries "Modeler.acml", "SystemLibrary.acml";
+Model SteadyStateCompressor
+
+// Report-consistent portfolio reconstruction of the steady-state compressor model.
+// The submitted ACM file used a different outlet-temperature expression.
+// This revision follows the final research-assignment equation:
+// T_out/T_in = PR^((kappa-1)/(kappa*eta_pol)).
+
+pressure_ratio as RealParameter (description:"Compressor pressure ratio", value:2);
+kappa as RealParameter (description:"Helium specific-heat ratio", value:1.666);
+eta_pol as RealParameter (description:"Compressor polytropic efficiency", value:0.89);
+Cp as RealParameter (description:"Helium specific heat [J/kg/K]", value:5180);
+m_dot as RealParameter (description:"Helium mass flow rate [kg/s]", value:25);
+Pin as RealParameter (description:"Compressor inlet pressure [Pa]; submitted ACM value corresponds to 70 bar", value:7000000);
+Pout as RealVariable (description:"Compressor outlet pressure [Pa]");
+
+Pout = pressure_ratio * Pin;
+
+Tin(ComponentList) as RealVariable;   // compressor inlet temperature [K]
+Tout(ComponentList) as RealVariable;  // compressor outlet temperature [K]
+Pcomp(ComponentList) as RealVariable; // compressor power [W]
+
+For I IN ComponentList DO
+  Tout(I) = Tin(I) * pressure_ratio^((kappa - 1)/(kappa * eta_pol));
+  Pcomp(I) = m_dot * Cp * (Tout(I) - Tin(I));
+ENDFOR
+
+End
